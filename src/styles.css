@@ -895,3 +895,28 @@ footer{border-color:var(--brifan-rule)!important;background:#070909!important}
 .brifan-prose-editor hr{border:0;border-top:1px solid #c9ff5b55;margin:24px 0}
 .brifan-editor-footer{gap:12px;flex-wrap:wrap;font-variant-numeric:tabular-nums}
 @media(max-width:560px){.brifan-editor-footer{font-size:8px}.brifan-editor-toolbar button{width:32px;height:32px}}
+
+
+/* Phase 3 — responsive navigation and keyboard/touch accessibility */
+html{scroll-padding-top:88px}
+:where(a,button,input,select,textarea,[tabindex]):focus-visible{
+  outline:2px solid var(--brifan-acid,#c9ff5b);
+  outline-offset:4px;
+}
+.mobile-menu-toggle{min-width:44px;min-height:44px;align-items:center;justify-content:center;color:#f1f0e9}
+.mobile-navigation{max-height:min(72vh,620px);overflow-y:auto;overscroll-behavior:contain;border-color:var(--brifan-rule,rgba(236,241,224,.19));background:rgba(10,14,11,.98);box-shadow:0 18px 50px #0009}
+.mobile-menu-link{display:flex;min-height:44px;align-items:center;padding:10px 12px;border:1px solid transparent;color:#d5d8ce;letter-spacing:.04em}
+.mobile-menu-link:hover,.mobile-menu-link:focus-visible{border-color:var(--brifan-rule,rgba(236,241,224,.19));color:var(--brifan-acid,#c9ff5b);background:#ffffff08}
+.btn-primary,.btn-secondary,.btn-ghost{min-height:44px}
+@media(max-width:767px){
+  body>div>header{gap:12px}
+  .brand-word-stack>span{font-size:14px!important}
+  .mobile-navigation{margin-top:0}
+  .mobile-navigation .btn-primary,.mobile-navigation .btn-secondary,.mobile-navigation .btn-ghost{width:100%;min-height:46px;padding:12px 14px}
+  .section-heading{gap:14px}
+  .search-box{width:100%;min-width:0}
+}
+@media(max-width:380px){
+  .brand-mark-image{width:30px;height:30px}
+  .brand-word-stack>span{font-size:12px!important;letter-spacing:.14em!important}
+}
