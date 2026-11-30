@@ -452,7 +452,7 @@ export default function App() {
     return () => { art.removeEventListener('pointermove', move); art.removeEventListener('pointerleave', reset); reset() }
   }, [])
 
-  const normalizedQuery = query.trim().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLocaleLowerCase('es')
+  const normalizedQuery = query.trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('es')
   const filtered = useMemo(() => resources.filter((resource) => {
     const matchesCategory = active === 'Todo' || resource.category === active
     const searchableText = [
@@ -462,7 +462,7 @@ export default function App() {
       resource.level,
       resource.excerpt,
       resource.body,
-    ].filter(Boolean).join(' ').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLocaleLowerCase('es')
+    ].filter(Boolean).join(' ').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('es')
     return matchesCategory && (!normalizedQuery || searchableText.includes(normalizedQuery))
   }), [resources, active, normalizedQuery])
 
