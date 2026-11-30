@@ -31,7 +31,7 @@ export default function Header({
   return (
     <>
       <header className="relative z-20 mx-auto flex max-w-7xl items-center justify-between px-5 py-5 sm:px-8">
-        <a href="#inicio" className="flex items-center gap-3" onClick={closeMenu}>
+        <a href="#explorar" className="flex items-center gap-3" onClick={closeMenu}>
           <img className="brand-mark-image" src="/BRIFAN-TECH/josefro-mark.svg" alt="JOSEFRO" />
           <span className="brand-word-stack"><span className="text-lg font-black tracking-[.16em]">BRIFAN<span className="text-cyan-300">.</span>TECH</span><small>BY JOSEFRO</small></span>
         </a>
