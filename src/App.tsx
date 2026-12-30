@@ -40,7 +40,8 @@ const categoryVisuals: Record<string, string> = {
   'Certificaciones y formación': 'https://images.unsplash.com/photo-1434030216411-0b793f4b4173?auto=format&fit=crop&w=1000&q=85',
 }
 
-const demoResources = learningGuides
+// Only published articles have an id usable by Supabase comments and bookmarks.
+const bundledGuides = learningGuides.map(guide => ({ ...guide, id: undefined }))
 
 function searchable(text: string) {
   return text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
@@ -439,7 +440,7 @@ export default function App() {
     void loadResources()
     return () => { active = false }
   }, [])
-  const resources = isSupabaseConfigured ? liveResources : demoResources
+  const resources = liveResources.length ? liveResources : bundledGuides
   const [active, setActive] = useState('Todo')
 
   function showCategory(name: string) {
@@ -518,10 +519,15 @@ export default function App() {
                 className={'filter-pill ' + (active === item ? 'selected' : '')}>{item}</button>
             ))}
           </div>
+          {isSupabaseConfigured && !liveResources.length && (
+            <p className="mb-5 text-sm text-slate-300" role="status">
+              {loadingResources ? 'Cargando publicaciones de la comunidad…'
+                : resourceLoadError ? 'No pudimos cargar las publicaciones de la comunidad. Puedes leer las guías incluidas en BRIFAN TECH.'
+                : 'Guías de BRIFAN TECH. Todavía no hay publicaciones de la comunidad.'}
+            </p>
+          )}
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {loadingResources ? <p className="library-status" role="status">Cargando publicaciones…</p>
-            : resourceLoadError ? <p className="library-status" role="alert">No se pudieron cargar los recursos publicados. Comprueba la conexión e inténtalo más tarde.</p>
-            : filtered.map(resource => {
+            {filtered.map(resource => {
               const { id, type, title, category, level, time, color, excerpt } = resource
               return <article key={id ?? title} className="resource-card">
                 <div className={'resource-art ' + color}>
@@ -536,7 +542,7 @@ export default function App() {
                   <div className="resource-tools">
                     <span>{level} · {time}</span>
                     <button onClick={() => setSelectedResource(resource)}>Leer guía <ArrowUpRight size={15}/></button>
-                    {isSupabaseConfigured && <button aria-label={savedIds.includes(id) ? 'Quitar de guardados' : 'Guardar recurso'}
+                    {isSupabaseConfigured && id && <button aria-label={savedIds.includes(id) ? 'Quitar de guardados' : 'Guardar recurso'}
                       aria-pressed={Boolean(id && savedIds.includes(id))} onClick={() => void toggleBookmark(id)} disabled={!id}>
                       <Bookmark size={17} fill={id && savedIds.includes(id) ? 'currentColor' : 'none'}/>
                     </button>}
@@ -544,10 +550,9 @@ export default function App() {
                 </div>
               </article>
             })}
-            {!loadingResources && !resourceLoadError && !filtered.length &&
+            {!loadingResources && !filtered.length &&
               <div className="library-status" role="status">
-                {resources.length === 0 ? 'Todavía no hay publicaciones aprobadas. Puedes volver más tarde o compartir la primera guía.'
-                  : <>No encontramos contenido con esos filtros. <button onClick={() => showCategory('Todo')}>Limpiar filtros</button></>}
+                No encontramos contenido con esos filtros. <button onClick={() => showCategory('Todo')}>Limpiar filtros</button>
               </div>}
           </div>
           {!isSupabaseConfigured && <p className="mt-5 text-sm text-slate-400">Vista previa con guías locales. Las cuentas y publicaciones requieren conexión a Supabase.</p>}
