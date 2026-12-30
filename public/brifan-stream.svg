@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1500 1100" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="beam" x1="0" x2="1">
+      <stop stop-color="#1289ff"/>
+      <stop offset=".35" stop-color="#2968ff" stop-opacity=".18"/>
+      <stop offset=".64" stop-color="#22aaff" stop-opacity=".18"/>
+      <stop offset="1" stop-color="#30ffbc"/>
+    </linearGradient>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="24"/>
+    </filter>
+    <path id="thread" d="M-240 1160C200 50 530 1120 1230 326S1550 410 1720 -100"/>
+    <g id="bundle">
+      <use xlink:href="#thread"/>
+      <use xlink:href="#thread" transform="rotate(2 540 550)"/>
+      <use xlink:href="#thread" transform="rotate(-4 930 380)"/>
+      <use xlink:href="#thread" transform="rotate(5 1350 260)"/>
+    </g>
+  </defs>
+  <g stroke="url(#beam)" fill="none">
+    <use xlink:href="#bundle" filter="url(#glow)" stroke-width="28" opacity=".45"/>
+    <use xlink:href="#bundle" opacity=".66"/>
+    <use xlink:href="#bundle" transform="translate(0 10)" opacity=".32"/>
+    <use xlink:href="#bundle" transform="translate(0 -6)" opacity=".24"/>
+  </g>
+</svg>

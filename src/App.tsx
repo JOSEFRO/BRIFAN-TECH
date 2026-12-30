@@ -1,14 +1,16 @@
 import Header from './components/Header'
-import { Button } from './components/ui/button'
+import Hero from './components/Hero'
+import Categories from './components/Categories'
 import SettingsPanel from './components/SettingsPanel'
 import LearningHub from './components/LearningHub'
 import GuideMarkdown from './components/GuideMarkdown'
-import RichMarkdownEditor from './components/RichMarkdownEditor'
 import { learningGuides } from './data/learningGuides'
-import { ArrowRight, ArrowUpRight, BookOpen, Bookmark, BrainCircuit, Code2, Cpu, Database, FileText, Globe2, Layers3, Network, Search, ShieldCheck, Sparkles, Terminal, X } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { ArrowUpRight, BookOpen, Bookmark, BrainCircuit, Code2, Cpu, Database, FileText, Layers3, Network, Search, ShieldCheck, Sparkles, Terminal, X } from 'lucide-react'
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { supabase, isSupabaseConfigured } from './lib/supabase'
+
+const RichMarkdownEditor = lazy(() => import('./components/RichMarkdownEditor'))
 
 const categories = [
   { name: 'Redes y conectividad', icon: Network, tone: 'blue' },
@@ -22,6 +24,8 @@ const categories = [
   { name: 'Soporte técnico', icon: FileText, tone: 'violet' },
   { name: 'Certificaciones y formación', icon: Sparkles, tone: 'pink' },
 ]
+
+const filters = ['Todo', ...categories.map(c => c.name)]
 
 const categoryVisuals: Record<string, string> = {
   'Redes y conectividad': 'https://images.unsplash.com/photo-1558494949-ef010cbdcc31?auto=format&fit=crop&w=1000&q=85',
@@ -37,6 +41,10 @@ const categoryVisuals: Record<string, string> = {
 }
 
 const demoResources = learningGuides
+
+function searchable(text: string) {
+  return text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+}
 
 function renderArticleBody(source: string) {
   return source.split('\n').map((raw, index) => {
@@ -433,32 +441,45 @@ export default function App() {
   }, [])
   const resources = isSupabaseConfigured ? liveResources : demoResources
   const [active, setActive] = useState('Todo')
-    useEffect(() => {
-    const art = document.querySelector<HTMLElement>('.deep-hero-art')
-    const hero = document.querySelector<HTMLElement>('.deep-hero')
-    if (!art || !hero || window.matchMedia('(prefers-reduced-motion: reduce)').matches || !window.matchMedia('(hover: hover) and (pointer: fine)').matches) return
-    const move = (event: PointerEvent) => {
-      const rect = art.getBoundingClientRect()
-      const x = (event.clientX - rect.left) / rect.width - 0.5
-      const y = (event.clientY - rect.top) / rect.height - 0.5
-      const heroRect = hero.getBoundingClientRect()
-      hero.style.setProperty('--spot-x', ((event.clientX - heroRect.left) / heroRect.width * 100).toFixed(1) + '%')
-      hero.style.setProperty('--spot-y', ((event.clientY - heroRect.top) / heroRect.height * 100).toFixed(1) + '%')
-      art.style.transform = `perspective(1200px) rotateY(${(x * 3.2).toFixed(2)}deg) rotateX(${(-y * 2.4).toFixed(2)}deg)`
+
+  function showCategory(name: string) {
+    setActive(name)
+    setQuery('')
+  }
+
+  // Keep keyboard focus inside the topmost reader or account dialog.
+  useEffect(() => {
+    const dialog = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"]')).at(-1)
+    if (!dialog) return
+    const previous = document.activeElement as HTMLElement | null
+    const handleKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') dialog.querySelector<HTMLButtonElement>('.modal-close')?.click()
+      if (event.key !== 'Tab') return
+      const focusable = Array.from(dialog.querySelectorAll<HTMLElement>(
+        'button:enabled, a[href], input:enabled, textarea:enabled, select:enabled, [contenteditable="true"]'
+      )).filter(item => item.getClientRects().length)
+      const first = focusable[0], last = focusable.at(-1)
+      if (first && last && document.activeElement === (event.shiftKey ? first : last)) {
+        event.preventDefault()
+        if (event.shiftKey) last.focus()
+        else first.focus()
+      }
     }
-    const reset = () => { art.style.transform = ''; hero.style.setProperty('--spot-x', '72%'); hero.style.setProperty('--spot-y', '35%') }
-    art.addEventListener('pointermove', move)
-    art.addEventListener('pointerleave', reset)
-    return () => { art.removeEventListener('pointermove', move); art.removeEventListener('pointerleave', reset); reset() }
-  }, [])
+    dialog.querySelector<HTMLElement>('input, .modal-close')?.focus({preventScroll: true})
+    document.addEventListener('keydown', handleKey)
+    return () => {
+      document.removeEventListener('keydown', handleKey)
+      previous?.focus({preventScroll: true})
+    }
+  }, [authOpen, selectedResource, publishOpen, myPostsOpen, adminOpen])
 
-  const filtered = useMemo(() => resources.filter((r) =>
-    (active === 'Todo' || r.category === active) &&
-    (r.title + r.category + r.type).toLowerCase().includes(query.toLowerCase())
-  ), [resources, active, query])
+  const filtered = useMemo(() => {
+    const term = searchable(query.trim())
+    return resources.filter(r => (active === 'Todo' || r.category === active) &&
+      searchable([r.title, r.category, r.type, r.excerpt].join(' ')).includes(term))
+  }, [resources, active, query])
 
-  return <div className="min-h-screen overflow-hidden bg-[#080d18] text-slate-100">
-    <div className="ambient ambient-one" /><div className="ambient ambient-two" />
+  return <div className="brifan-site">
     <Header
       session={session}
       isAdmin={isAdmin}
@@ -470,41 +491,71 @@ export default function App() {
       onSignUp={() => { setAuthMode('signup'); setAuthOpen(true); setAuthMessage('') }}
       onSignOut={() => { void supabase?.auth.signOut() }}
     />
-    <main className="relative z-10">
-      <section className="deep-hero mx-auto max-w-7xl px-5 sm:px-8">
-        <div className="deep-hero-copy">
-          <div className="eyebrow"><span className="pulse-dot"/> TU PRÓXIMO DESCUBRIMIENTO COMIENZA AQUÍ</div>
-          <p className="deep-index">BRIFAN TECH <span>—</span> DIGITAL KNOWLEDGE PLATFORM / 2026</p>
-          <h1>El futuro no se<br/>espera. <span className="gradient-text">Se construye.</span></h1>
-          <p className="deep-lead">Una experiencia para explorar el mundo digital: aprende redes, ciberseguridad, programación e inteligencia artificial con guías prácticas, rutas de aprendizaje y una comunidad que comparte conocimiento.</p>
-          <div className="deep-actions"><Button asChild size="lg"><a href="#explorar">Explorar la biblioteca <ArrowRight size={17}/></a></Button><a href="#panorama" className="deep-text-link">Entrar al universo <ArrowUpRight size={16}/></a></div>
-          <div className="deep-proof"><div><b>10</b><span>ÁREAS DE TECNOLOGÍA</span></div><i/><div><b>03</b><span>RUTAS DE APRENDIZAJE</span></div><i/><div><b>16</b><span>MÓDULOS INICIALES</span></div></div>
-        </div>
-        <div className="deep-hero-art"><div className="deep-art-image" role="img" aria-label="Centro de datos tecnológico iluminado"/><div className="deep-art-shade"/><div className="deep-orbit deep-orbit-one"/><div className="deep-orbit deep-orbit-two"/>
-          <div className="deep-glass-card deep-card-top"><span className="deep-card-icon"><Network size={17}/></span><div><small>NETWORK SYSTEMS</small><b>Conecta el conocimiento</b></div><span className="deep-live badge badge-outline">CORE</span></div>
-          <div className="deep-glass-card deep-card-bottom"><span className="deep-card-icon purple"><BrainCircuit size={18}/></span><div><small>INTELLIGENCE / 01</small><b>Ideas que evolucionan</b></div><ArrowUpRight size={17}/></div>
-          <div className="deep-core"><div className="deep-core-inner"><Layers3 size={48}/><b>BRIFAN</b><small>TECH ECOSYSTEM</small></div></div>
-          <span className="deep-coordinate coordinate-a">18° / 70° — DIGITAL SPACE</span><span className="deep-coordinate coordinate-b">EXPLORE BEYOND LIMITS</span>
-        </div>
-      </section>
-      <section className="signal-section mx-auto max-w-7xl px-5 pb-16 sm:px-8">
-        <div className="signal-panel">
-          <div className="signal-copy"><span className="section-kicker">BRIFAN / TECH ECOSYSTEM</span><h2>El conocimiento <span className="gradient-text">se conecta.</span></h2><p>Un mapa visual de las disciplinas que transforman el mundo digital. Descubre conexiones entre redes, datos, código e inteligencia artificial.</p><div className="signal-points"><span><i className="signal-dot cyan-dot"/> Redes conectadas</span><span><i className="signal-dot violet-dot"/> Datos en flujo</span><span><i className="signal-dot green-dot"/> Ideas en evolución</span></div></div>
-          <div className="data-visual" aria-label="Visualización animada de datos tecnológicos">
-            <div className="data-grid"/>
-            <svg className="network-svg" viewBox="0 0 520 300" role="img" aria-label="Red de nodos conectados">
-              <defs><linearGradient id="netLine" x1="0" x2="1"><stop stopColor="#43d9e8" stopOpacity=".12"/><stop offset="1" stopColor="#a78bfa" stopOpacity=".85"/></linearGradient><filter id="glow"><feGaussianBlur stdDeviation="4" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
-              <g stroke="url(#netLine)" strokeWidth="1.4" fill="none"><path d="M70 150 160 65 260 105 365 48 450 130 350 230 245 190 145 245 70 150"/><path d="M160 65 145 245M260 105 245 190M365 48 350 230M70 150 245 190 450 130M160 65 350 230M260 105 450 130"/></g>
-              <g className="network-nodes" filter="url(#glow)"><circle cx="70" cy="150" r="7"/><circle cx="160" cy="65" r="6"/><circle cx="260" cy="105" r="10"/><circle cx="365" cy="48" r="6"/><circle cx="450" cy="130" r="8"/><circle cx="350" cy="230" r="7"/><circle cx="245" cy="190" r="6"/><circle cx="145" cy="245" r="8"/></g>
-              <circle className="network-pulse" cx="260" cy="105" r="22"/><circle className="network-pulse delay" cx="450" cy="130" r="18"/>
-            </svg>
-            <div className="data-widget widget-a"><span>NODOS DEL ECOSISTEMA</span><strong>↗ <b>10 ÁREAS</b></strong><div className="mini-bars">{[24,38,30,52,42,68,50,78,62,92,72,100].map((v,i)=><i key={i} style={{height:v+'%'}}/>)}</div></div>
-            <div className="data-widget widget-b"><span>RUTAS DE APRENDIZAJE</span><div className="flow-ring"><b>03</b></div><small>Rutas para comenzar</small></div>
+    <main>
+      <Hero />
+      <div className="scroll-light" aria-hidden="true"/>
+      <Categories categories={categories} onSelect={showCategory} />
+      <section id="explorar" className="library" aria-labelledby="library-title">
+        <div className="wrap">
+          <div className="section-heading">
+            <div>
+              <span className="section-kicker">BIBLIOTECA</span>
+              <h2 id="library-title">Guías y <span className="gradient-text">recursos.</span></h2>
+            </div>
+            <label className="search-box">
+              <Search size={18}/>
+              <input id="library-search" type="search" aria-label="Buscar contenido" value={query}
+                onChange={event => setQuery(event.target.value)} placeholder="Buscar contenido…"/>
+            </label>
           </div>
+          <select className="mobile-filter" aria-label="Filtrar por categoría" value={active}
+            onChange={event => setActive(event.target.value)}>
+            {filters.map(name => <option key={name} value={name}>{name === 'Todo' ? 'Todas las categorías' : name}</option>)}
+          </select>
+          <div className="filters" role="group" aria-label="Filtrar por categoría">
+            {filters.map(item => (
+              <button key={item} aria-pressed={active === item} onClick={() => setActive(item)}
+                className={'filter-pill ' + (active === item ? 'selected' : '')}>{item}</button>
+            ))}
+          </div>
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {loadingResources ? <p className="library-status" role="status">Cargando publicaciones…</p>
+            : resourceLoadError ? <p className="library-status" role="alert">No se pudieron cargar los recursos publicados. Comprueba la conexión e inténtalo más tarde.</p>
+            : filtered.map(resource => {
+              const { id, type, title, category, level, time, color, excerpt } = resource
+              return <article key={id ?? title} className="resource-card">
+                <div className={'resource-art ' + color}>
+                  <img className="resource-photo" src={categoryVisuals[category] ?? categoryVisuals['Programación']}
+                    alt="" loading="lazy" decoding="async" onError={e => { e.currentTarget.style.display = 'none' }}/>
+                  <span className="resource-type">{type}</span>
+                </div>
+                <div className="resource-copy">
+                  <span className="text-xs font-semibold text-cyan-300">{category}</span>
+                  <h3 className="mt-3 font-bold">{title}</h3>
+                  <p>{excerpt ?? 'Abre este recurso para consultar su contenido.'}</p>
+                  <div className="resource-tools">
+                    <span>{level} · {time}</span>
+                    <button onClick={() => setSelectedResource(resource)}>Leer guía <ArrowUpRight size={15}/></button>
+                    {isSupabaseConfigured && <button aria-label={savedIds.includes(id) ? 'Quitar de guardados' : 'Guardar recurso'}
+                      aria-pressed={Boolean(id && savedIds.includes(id))} onClick={() => void toggleBookmark(id)} disabled={!id}>
+                      <Bookmark size={17} fill={id && savedIds.includes(id) ? 'currentColor' : 'none'}/>
+                    </button>}
+                  </div>
+                </div>
+              </article>
+            })}
+            {!loadingResources && !resourceLoadError && !filtered.length &&
+              <div className="library-status" role="status">
+                {resources.length === 0 ? 'Todavía no hay publicaciones aprobadas. Puedes volver más tarde o compartir la primera guía.'
+                  : <>No encontramos contenido con esos filtros. <button onClick={() => showCategory('Todo')}>Limpiar filtros</button></>}
+              </div>}
+          </div>
+          {!isSupabaseConfigured && <p className="mt-5 text-sm text-slate-400">Vista previa con guías locales. Las cuentas y publicaciones requieren conexión a Supabase.</p>}
         </div>
       </section>
-      <section id="panorama" className="panorama-section mx-auto max-w-7xl px-5 py-16 sm:px-8">
-        <div className="panorama-heading"><div><span className="section-kicker">INTERACTIVE / 3D WORLD</span><h2>Explora la tecnología <span className="gradient-text">en otra dimensión.</span></h2><p>Un recorrido visual por las áreas que mueven el universo digital. Cambia la vista y descubre cada zona.</p></div><div className="panorama-switch" role="group" aria-label="Cambiar visualización"><button className={panoramaMode === 'panorama' ? 'chosen' : ''} onClick={() => setPanoramaMode('panorama')}>Panorama 3D</button><button className={panoramaMode === 'network' ? 'chosen' : ''} onClick={() => setPanoramaMode('network')}>Red conectada</button></div></div>
+      <LearningHub />
+      <section id="panorama" className="panorama-section wrap">
+        <div className="panorama-heading"><div><span className="section-kicker">MAPA INTERACTIVO</span><h2>Explora la tecnología <span className="gradient-text">en otra dimensión.</span></h2><p>Un recorrido visual por las áreas que mueven el universo digital. Cambia la vista y descubre cada zona.</p></div><div className="panorama-switch" role="group" aria-label="Cambiar visualización"><button aria-pressed={panoramaMode === 'panorama'} className={panoramaMode === 'panorama' ? 'chosen' : ''} onClick={() => setPanoramaMode('panorama')}>Panorama 3D</button><button aria-pressed={panoramaMode === 'network'} className={panoramaMode === 'network' ? 'chosen' : ''} onClick={() => setPanoramaMode('network')}>Red conectada</button></div></div>
         <div className={'panorama-stage '+(panoramaMode === 'network' ? 'network-mode' : '')}>
           <div className="panorama-sky"/><div className="panorama-horizon"/>
           <div className="panorama-world" role="img" aria-label="Escena tecnológica tridimensional decorativa con nodos, plataformas y conexiones">
@@ -516,23 +567,19 @@ export default function App() {
             <div className="world-cube cube-one"><b/></div><div className="world-cube cube-two"><b/></div><div className="world-cube cube-three"><b/></div>
             <div className="world-beam beam-one"/><div className="world-beam beam-two"/><div className="world-beam beam-three"/>
             <div className="world-node node-one"/><div className="world-node node-two"/><div className="world-node node-three"/><div className="world-node node-four"/>
-            <div className="world-center"><div className="center-orbit"/><Layers3 size={42}/><b>BRIFAN</b><small>TECH ECOSYSTEM</small></div>
+            <div className="world-center"><div className="center-orbit"/><Layers3 size={42}/><b>BRIFAN</b><small>TECNOLOGÍA</small></div>
           </div>
-          <div className="panorama-label label-top"><span className="live-indicator"/> DIGITAL UNIVERSE <small>EXPERIENCIA INTERACTIVA</small></div>
-          <button className="hotspot hotspot-network" onClick={() => {setActive('Redes y conectividad');document.getElementById('explorar')?.scrollIntoView({behavior:'smooth'})}}><Network size={15}/><span>Redes y conectividad</span><i/></button>
-          <button className="hotspot hotspot-ai" onClick={() => {setActive('Inteligencia artificial');document.getElementById('explorar')?.scrollIntoView({behavior:'smooth'})}}><BrainCircuit size={15}/><span>Inteligencia artificial</span><i/></button>
-          <button className="hotspot hotspot-security" onClick={() => {setActive('Ciberseguridad');document.getElementById('explorar')?.scrollIntoView({behavior:'smooth'})}}><ShieldCheck size={15}/><span>Ciberseguridad</span><i/></button>
+          <div className="panorama-label label-top"><span className="live-indicator"/> BRIFAN TECH <small>EXPERIENCIA INTERACTIVA</small></div>
+          <button aria-label="Redes y conectividad" className="hotspot hotspot-network" onClick={() => {showCategory('Redes y conectividad');document.getElementById('explorar')?.scrollIntoView()}}><Network size={15}/><span>Redes y conectividad</span><i/></button>
+          <button aria-label="Inteligencia artificial" className="hotspot hotspot-ai" onClick={() => {showCategory('Inteligencia artificial');document.getElementById('explorar')?.scrollIntoView()}}><BrainCircuit size={15}/><span>Inteligencia artificial</span><i/></button>
+          <button aria-label="Ciberseguridad" className="hotspot hotspot-security" onClick={() => {showCategory('Ciberseguridad');document.getElementById('explorar')?.scrollIntoView()}}><ShieldCheck size={15}/><span>Ciberseguridad</span><i/></button>
           <div className="panorama-caption"><b>{panoramaMode === 'panorama' ? '01 / PANORAMA INMERSIVO' : '02 / MAPA DE CONEXIONES'}</b><span>{panoramaMode === 'panorama' ? 'Arquitectura digital · Profundidad 3D · Movimiento ambiental' : 'Nodos activos · Rutas de datos · Ecosistema conectado'}</span></div>
-          <div className="panorama-coordinates">BRIFAN TECH <span>•</span> 3D EXPERIENCE <span>•</span> 2026</div>
+          <div className="panorama-coordinates">BRIFAN TECH <span>•</span> MAPA 3D <span>•</span> 2026</div>
         </div>
       </section>
-      <section className="border-y border-white/[.07] bg-white/[.018]"><div className="mx-auto grid max-w-7xl gap-6 px-5 py-7 sm:grid-cols-3 sm:px-8"><div className="flex items-center gap-4"><span className="stat-icon"><BookOpen size={19}/></span><div><b className="block text-sm">Conocimiento compartido</b><span className="text-xs text-slate-500">Experiencias que ayudan a crecer</span></div></div><div className="flex items-center gap-4"><span className="stat-icon"><FileText size={19}/></span><div><b className="block text-sm">Recursos prácticos</b><span className="text-xs text-slate-500">Material para aprender haciendo</span></div></div><div className="flex items-center gap-4"><span className="stat-icon"><Globe2 size={19}/></span><div><b className="block text-sm">Comunidad tecnológica</b><span className="text-xs text-slate-500">Distintas áreas, una misma pasión</span></div></div></div></section>
-      <section id="categorias" className="mx-auto max-w-7xl px-5 py-20 sm:px-8"><div className="section-heading"><div><span className="section-kicker">01 / EXPLORA POR ÁREA</span><h2>Un universo de <span className="gradient-text">posibilidades.</span></h2></div><a href="#explorar" className="text-sm font-semibold text-cyan-300">Ver contenido <ArrowUpRight size={15} className="inline"/></a></div><div className="mt-9 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{categories.map(({name,icon:Icon,tone},i)=><button key={name} onClick={()=>{setActive(name);document.getElementById('explorar')?.scrollIntoView({behavior:'smooth'})}} className="category-card group text-left"><div className="category-card-image"><img src={categoryVisuals[name] ?? categoryVisuals['Programación']} alt="" loading="lazy" decoding="async" onError={event => { event.currentTarget.style.display = 'none' }}/></div><div className={'category-icon '+tone}><Icon size={22}/></div><div className="mt-7 flex items-end justify-between"><div><span className="mb-2 block text-xs text-slate-500">{String(i + 1).padStart(2, '0')} / ÁREA</span><h3>{name}</h3><span className="mt-2 block text-xs text-slate-500">Explorar contenido</span></div><ArrowUpRight className="text-slate-600 transition group-hover:-translate-y-1 group-hover:translate-x-1 group-hover:text-cyan-300"/></div></button>)}</div></section>
-      <LearningHub />
-      <section id="explorar" className="border-y border-white/[.07] bg-[#0b1220]/80"><div className="mx-auto max-w-7xl px-5 py-20 sm:px-8"><div className="section-heading"><div><span className="section-kicker">02 / BIBLIOTECA</span><h2>Descubre algo <span className="gradient-text">nuevo.</span></h2><p className="mt-3 text-sm text-slate-400">Guías, tutoriales y recursos para llevar tus conocimientos más lejos.</p></div></div><div className="mt-8 flex flex-col gap-4 md:flex-row md:items-center md:justify-between"><div className="flex flex-wrap gap-2">{['Todo',...categories.map(c=>c.name)].map(item=><button key={item} onClick={()=>setActive(item)} className={'filter-pill '+(active===item?'selected':'')}>{item}</button>)}</div><label className="search-box"><Search size={17}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Buscar contenido..."/></label></div><div className="mt-8 grid gap-5 lg:grid-cols-3">{loadingResources ? <div className="col-span-full py-14 text-center text-sm text-slate-500">Cargando publicaciones...</div> : resourceLoadError ? <div className="col-span-full rounded-2xl border border-rose-400/20 bg-rose-400/5 py-12 text-center text-sm text-rose-200" role="status">No se pudieron cargar los recursos publicados. Comprueba la conexión e inténtalo más tarde.</div> : filtered.map(({id,type,title,category,level,time,color})=><article key={id ?? title} className="resource-card"><div className={'resource-art '+color}><img className="resource-photo" src={categoryVisuals[category] ?? categoryVisuals['Programación']} alt="" loading="lazy" decoding="async" onError={event => { event.currentTarget.style.display = 'none' }}/><div className="art-orbit"/><span className="resource-type">{type}</span><span className="resource-image-caption">{category}</span></div><div className="p-5"><span className="text-xs font-semibold text-cyan-300">{category}</span><h3 className="mt-3 min-h-14 text-lg font-bold leading-snug">{title}</h3><p className="mt-2 min-h-10 text-xs leading-6 text-slate-400">{(resources.find((item: any) => item.id === id || item.title === title)?.excerpt) ?? "Abre este recurso para consultar su contenido."}</p><div className="mt-5 flex items-center justify-between border-t border-white/10 pt-4 text-xs text-slate-500"><span>{level} · {time}</span><div className="flex items-center gap-2"><button onClick={() => setSelectedResource(resources.find((item: any) => item.id === id || item.title === title))} className="rounded-lg px-3 py-2 font-semibold text-cyan-300 hover:bg-cyan-300/10">Leer guía <ArrowUpRight size={14} className="inline"/></button><button aria-label={savedIds.includes(id) ? "Quitar de guardados" : "Guardar recurso"} aria-pressed={Boolean(id && savedIds.includes(id))} onClick={() => void toggleBookmark(id)} disabled={!id} className="rounded-lg p-2 hover:bg-white/10 hover:text-cyan-300 disabled:cursor-not-allowed disabled:opacity-40"><Bookmark size={16} fill={id && savedIds.includes(id) ? "currentColor" : "none"}/></button></div></div></div></article>)}{!loadingResources && !resourceLoadError && filtered.length===0&&<div className="col-span-full rounded-2xl border border-dashed border-white/15 py-14 text-center text-sm text-slate-500">{resources.length===0 ? 'Todavía no hay publicaciones aprobadas. Puedes volver más tarde o compartir la primera guía.' : 'No encontramos contenido con esos filtros. Prueba otra búsqueda.'}</div>}</div><p className="mt-5 text-xs text-slate-600">{isSupabaseConfigured ? (resourceLoadError ? 'La biblioteca no pudo conectar con Supabase.' : 'Contenido publicado desde Supabase.') : 'Vista de demostración con guías locales. Configura Supabase para activar publicaciones y cuentas.'}</p></div></section>
-      <section id="comunidad" className="mx-auto max-w-7xl px-5 py-20 sm:px-8"><div className="community-panel"><div className="relative z-10 max-w-2xl"><span className="section-kicker">03 / CONSTRUYAMOS JUNTOS</span><h2 className="mt-4 text-3xl font-black sm:text-4xl">Tu experiencia también puede <span className="gradient-text">inspirar.</span></h2><p className="mt-4 max-w-xl text-sm leading-7 text-slate-400">BRIFAN TECH busca reunir a estudiantes, profesionales y entusiastas para compartir soluciones, documentar aprendizajes y hacer crecer la comunidad tecnológica.</p><button className="btn-primary mt-7" onClick={() => {setAuthMode("signup");setAuthOpen(true);setAuthMessage("")}}>Crear cuenta gratis <ArrowUpRight size={16}/></button></div><div className="community-symbol"><Layers3 size={100} strokeWidth={.7}/></div></div></section>
+      <section id="comunidad" className="wrap py-20"><div className="community-panel"><div className="relative z-10 max-w-2xl"><span className="section-kicker">COMUNIDAD</span><h2 className="mt-4 text-3xl font-black sm:text-4xl">Tu experiencia también puede <span className="gradient-text">inspirar.</span></h2><p className="mt-4 max-w-xl text-sm leading-7 text-slate-400">Comparte una solución que te haya funcionado, publica tus guías y aprende de otros estudiantes y profesionales de tecnología.</p>{session ? <button className="btn-primary mt-7" onClick={() => { setPublishMessage(''); setPublishOpen(true) }}>Publicar contenido <ArrowUpRight size={16}/></button> : <button className="btn-primary mt-7" onClick={() => {setAuthMode("signup");setAuthOpen(true);setAuthMessage("")}}>Crear cuenta gratis <ArrowUpRight size={16}/></button>}</div><div className="community-symbol"><Layers3 size={100} strokeWidth={.7}/></div></div></section>
     </main>
-    <footer id="nosotros" className="border-t border-white/[.08]"><div className="mx-auto flex max-w-7xl flex-col gap-5 px-5 py-8 text-xs text-slate-500 sm:px-8 md:flex-row md:items-center md:justify-between"><div className="flex items-center gap-3"><span className="brand-mark small"><Layers3 size={16}/></span><b className="tracking-[.14em] text-slate-300">BRIFAN.TECH</b><span>© 2026</span></div><p>Explora. Aprende. Comparte.</p><a href="https://github.com/JOSEFRO/BRIFAN-TECH" target="_blank" rel="noreferrer" className="hover:text-cyan-300">Código en GitHub <ArrowUpRight size={13} className="inline"/></a></div></footer>
+    <footer id="nosotros" className="border-t border-white/[.08]"><div className="wrap flex flex-col gap-5 py-8 text-xs text-slate-400 md:flex-row md:items-center md:justify-between"><div className="flex items-center gap-3"><img width="32" height="32" alt="JOSEFRO" src={import.meta.env.BASE_URL + 'josefro-mark.svg'}/><b className="tracking-[.14em] text-slate-300">BRIFAN TECH</b><span>© 2026 · JOSEFRO</span></div><p>Explora. Aprende. Comparte.</p><a href="https://github.com/JOSEFRO/BRIFAN-TECH" target="_blank" rel="noreferrer" className="hover:text-cyan-300">Código en GitHub <ArrowUpRight size={13} className="inline"/></a></div></footer>
     {settingsOpen && session && <SettingsPanel session={session} onClose={() => setSettingsOpen(false)} />}
     {myPostsOpen && session && <div className="modal-backdrop resource-backdrop" role="presentation" onMouseDown={event=>{if(event.target===event.currentTarget)setMyPostsOpen(false)}}>
       <section className="resource-reader publish-reader" role="dialog" aria-modal="true" aria-labelledby="my-posts-title">
@@ -575,7 +622,7 @@ export default function App() {
           <div className="publish-editor-wrap">
             <div className="publish-editor-heading"><strong>Editor de contenido</strong><span>Formato visual con salida Markdown</span></div>
             <div className="publish-editor-tabs"><button type="button" className={editorView==='write'?'active':''} onClick={()=>setEditorView('write')}>Escribir</button><button type="button" className={editorView==='preview'?'active':''} onClick={()=>setEditorView('preview')}>Vista previa</button></div>
-            {editorView==='write' ? <RichMarkdownEditor value={publishBody} onChange={setPublishBody}/> : <div className="publish-live-preview">{publishBody.trim()?renderArticleBody(publishBody):<p className="preview-empty">Tu vista previa aparecerá aquí.</p>}</div>}
+            {editorView==='write' ? <Suspense fallback={<div role="status" className="brifan-editor-loading">Cargando editor…</div>}><RichMarkdownEditor value={publishBody} onChange={setPublishBody}/></Suspense> : <div className="publish-live-preview">{publishBody.trim()?renderArticleBody(publishBody):<p className="preview-empty">Tu vista previa aparecerá aquí.</p>}</div>}
             <p className="editor-tip">Puedes dar formato como en un procesador de texto, añadir enlaces e insertar imágenes por URL o videos de YouTube. El contenido se conserva en Markdown para mantener compatibilidad con las guías existentes.</p>
           </div>
           <label>Imágenes y archivos<input type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif,application/pdf,text/plain,text/markdown,text/csv,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/zip" onChange={event => { const incoming = Array.from(event.target.files ?? []); setPublishFiles(current => [...current, ...incoming].slice(0, 8)); event.target.value = '' }} /></label>
@@ -587,7 +634,7 @@ export default function App() {
       </section>
     </div>}
     {selectedResource && <div className="modal-backdrop resource-backdrop" role="presentation" onMouseDown={(event) => {if(event.target === event.currentTarget) setSelectedResource(null)}}>
-      <section className="resource-reader" role="dialog" aria-modal="true" aria-labelledby="resource-reader-title">
+      <section className="resource-reader guide-reader" role="dialog" aria-modal="true" aria-labelledby="resource-reader-title">
         <button className="modal-close" onClick={() => setSelectedResource(null)} aria-label="Cerrar guía"><X size={18}/></button>
         <span className="section-kicker">{selectedResource.type ?? 'RECURSO'} / {selectedResource.category}</span>
         <h2 id="resource-reader-title">{selectedResource.title}</h2>
@@ -596,7 +643,7 @@ export default function App() {
         <div className="reader-content"><GuideMarkdown content={selectedResource.body || selectedResource.body_md || selectedResource.content || 'Este recurso todavía no tiene contenido disponible. Vuelve a intentarlo más adelante.'} /></div>
         <section className="reader-discussion" aria-labelledby="discussion-title">
           <div className="discussion-heading"><div><span className="section-kicker">COMUNIDAD / DISCUSIÓN</span><h3 id="discussion-title">Comparte tu perspectiva</h3></div><span className="discussion-count">{readerComments.length} comentarios</span></div>
-          {selectedResource.id ? <>
+          {isSupabaseConfigured && selectedResource.id ? <>
             <div className="discussion-list">
               {readerComments.length === 0 ? <p className="discussion-empty">Todavía no hay comentarios. Puedes iniciar la conversación.</p> : readerComments.map(comment => <article className="discussion-item" key={comment.id}><div className="discussion-avatar">{String(comment.profiles?.display_name || comment.profiles?.username || 'U').slice(0,1).toUpperCase()}</div><div><div className="discussion-author">{comment.profiles?.display_name || comment.profiles?.username || 'Miembro'} <time>{new Date(comment.created_at).toLocaleDateString('es-DO')}</time></div><p>{comment.body}</p></div></article>)}
             </div>

@@ -125,10 +125,10 @@ export default function LearningHub() {
   }
 
   return (
-    <section id="aprendizaje" className="learning-section mx-auto max-w-7xl px-5 py-20 sm:px-8">
+    <section id="aprendizaje" className="learning-section wrap py-20">
       <div className="learning-intro">
         <div>
-          <span className="section-kicker">03 / CENTRO DE APRENDIZAJE</span>
+          <span className="section-kicker">RUTAS DE APRENDIZAJE</span>
           <h2>Avanza con una <span className="gradient-text">ruta clara.</span></h2>
           <p>Elige una especialidad, completa los módulos y lleva tu progreso a tu propio ritmo.</p>
         </div>
@@ -174,7 +174,7 @@ export default function LearningHub() {
           )
         })}
       </div>
-      <p className="learning-note"><BookOpen size={14} /> El progreso se guarda en este navegador. No requiere crear tablas nuevas ni modificar tu cuenta.</p>
+      <p className="learning-note"><BookOpen size={14} /> El progreso se guarda en este navegador. Puedes retomarlo cuando vuelvas desde este dispositivo.</p>
 
       <section className="curated-resources" aria-labelledby="curated-resources-title">
         <div className="curated-resources-heading">
