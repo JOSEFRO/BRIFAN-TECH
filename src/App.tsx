@@ -3,7 +3,8 @@ import Hero from './components/Hero'
 import Categories from './components/Categories'
 import SettingsPanel from './components/SettingsPanel'
 import LearningHub from './components/LearningHub'
-import GuideMarkdown from './components/GuideMarkdown'
+import GuideReader, { GuideArt } from './components/GuideReader'
+import { practice } from './data/practice'
 import { learningGuides } from './data/learningGuides'
 import { ArrowUpRight, BookOpen, Bookmark, BrainCircuit, Code2, Cpu, Database, FileText, Layers3, Network, Search, ShieldCheck, Sparkles, Terminal, X } from 'lucide-react'
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
@@ -27,24 +28,39 @@ const categories = [
 
 const filters = ['Todo', ...categories.map(c => c.name)]
 
-const categoryVisuals: Record<string, string> = {
-  'Redes y conectividad': 'https://images.unsplash.com/photo-1558494949-ef010cbdcc31?auto=format&fit=crop&w=1000&q=85',
-  'Ciberseguridad': 'https://images.unsplash.com/photo-1550751827-4bd374c3f58b?auto=format&fit=crop&w=1000&q=85',
-  'Programación': 'https://images.unsplash.com/photo-1515879218367-8466d910aaa4?auto=format&fit=crop&w=1000&q=85',
-  'Inteligencia artificial': 'https://images.unsplash.com/photo-1677442136019-21780ecad995?auto=format&fit=crop&w=1000&q=85',
-  'Sistemas operativos': 'https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=1000&q=85',
-  'Bases de datos': 'https://images.unsplash.com/photo-1551288049-bebda4e38f71?auto=format&fit=crop&w=1000&q=85',
-  'Cloud y DevOps': 'https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&fit=crop&w=1000&q=85',
-  'Hardware y electrónica': 'https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=1000&q=85',
-  'Soporte técnico': 'https://images.unsplash.com/photo-1662638600476-d563fffbb072?auto=format&fit=crop&w=1000&q=85',
-  'Certificaciones y formación': 'https://images.unsplash.com/photo-1434030216411-0b793f4b4173?auto=format&fit=crop&w=1000&q=85',
-}
-
 // Only published articles have an id usable by Supabase comments and bookmarks.
-const bundledGuides = learningGuides.map(guide => ({ ...guide, id: undefined }))
+const bundledGuides = learningGuides.map(guide => ({ ...guide, slug: guide.id, id: undefined }))
 
 function searchable(text: string) {
   return text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+}
+
+type Attachment = { path: string, name: string, type: string }
+
+function publishedResource(item: {
+  id: string, title: string, excerpt: string | null, body_md: string | null,
+  content_type: string | null, difficulty: string | null, reading_minutes: number | null,
+  categories: {name: string} | {name: string}[] | null,
+}) {
+  const raw = item.body_md ?? ''
+  const marker = raw.match(/<!--BRIFAN_ATTACHMENTS:(.*?)-->/s)
+  let attachments: Attachment[] = []
+  if (marker) {
+    try {
+      const files = JSON.parse(marker[1])
+      if (Array.isArray(files)) attachments = files.filter(file =>
+        typeof file?.path === 'string' && typeof file.name === 'string' && typeof file.type === 'string')
+    } catch { /* Keep the article readable when the attachment metadata is incomplete. */ }
+  }
+  const category = Array.isArray(item.categories) ? item.categories[0] : item.categories
+  const content = (marker ? raw.slice(0, marker.index) : raw).trim()
+  return {
+    id: item.id, title: item.title, excerpt: item.excerpt, attachments,
+    body: content || (attachments.length ? 'Consulta los archivos adjuntos de esta publicación.' : 'El contenido de esta publicación todavía no está disponible.'),
+    category: category?.name ?? 'Tecnología', type: (item.content_type ?? 'article').toUpperCase(),
+    level: item.difficulty === 'beginner' ? 'Principiante' : item.difficulty === 'advanced' ? 'Avanzado' : item.difficulty === 'all' ? 'Todos' : 'Intermedio',
+    time: (item.reading_minutes ?? 1) + ' min', icon: BookOpen, color: 'blue',
+  }
 }
 
 function renderArticleBody(source: string) {
@@ -301,7 +317,7 @@ export default function App() {
     await loadPendingArticles()
     if (status === 'published') {
       const { data } = await supabase.from('articles').select('id,title,excerpt,body_md,content_type,difficulty,reading_minutes,categories(name)').eq('status','published').order('published_at',{ascending:false}).limit(18)
-      if (data) setLiveResources(data.map((item:any)=>({id:item.id,excerpt:item.excerpt,body:item.body_md,type:String(item.content_type ?? 'article').toUpperCase(),title:item.title,category:item.categories?.name ?? 'Tecnología',level:item.difficulty==='beginner'?'Principiante':item.difficulty==='advanced'?'Avanzado':item.difficulty==='all'?'Todos':'Intermedio',time:(item.reading_minutes ?? 1)+' min',icon:BookOpen,color:'blue'})))
+      if (data) setLiveResources(data.map(publishedResource))
     }
   }
 
@@ -423,14 +439,7 @@ export default function App() {
           setLiveResources([])
           return
         }
-        setLiveResources((data ?? []).map((item: any) => {
-          const rawBody = item.body_md ?? ''
-          const attachmentMatch = rawBody.match(/<!--BRIFAN_ATTACHMENTS:(.*?)-->/s)
-          let attachments: Array<{ path: string; name: string; type: string }> = []
-          try { if (attachmentMatch) attachments = JSON.parse(attachmentMatch[1]) } catch { attachments = [] }
-          const cleanBody = attachmentMatch ? rawBody.slice(0, attachmentMatch.index).trim() : rawBody.trim()
-          return { id: item.id, excerpt: item.excerpt, body: cleanBody, attachments, type: String(item.content_type ?? 'article').toUpperCase(), title: item.title, category: item.categories?.name ?? 'Tecnología', level: item.difficulty === 'beginner' ? 'Principiante' : item.difficulty === 'advanced' ? 'Avanzado' : item.difficulty === 'all' ? 'Todos' : 'Intermedio', time: (item.reading_minutes ?? 1) + ' min', icon: BookOpen, color: 'blue' }
-        }))
+        setLiveResources((data ?? []).map(publishedResource))
       } catch {
         if (active) { setResourceLoadError(true); setLiveResources([]) }
       } finally {
@@ -440,7 +449,36 @@ export default function App() {
     void loadResources()
     return () => { active = false }
   }, [])
-  const resources = liveResources.length ? liveResources : bundledGuides
+  const resources = useMemo(() => {
+    const titles = new Set(liveResources.map(item => searchable(item.title)))
+    return [...liveResources, ...bundledGuides.filter(guide => !titles.has(searchable(guide.title)))]
+  }, [liveResources])
+
+  useEffect(() => {
+    function openLinkedGuide() {
+      const slug = location.hash.slice(1)
+      const guide = bundledGuides.find(item => item.slug === slug)
+      if (guide) setSelectedResource(guide)
+      else setSelectedResource((current: typeof selectedResource) => current?.slug ? null : current)
+    }
+    openLinkedGuide()
+    window.addEventListener('hashchange',openLinkedGuide)
+    return () => window.removeEventListener('hashchange',openLinkedGuide)
+  }, [])
+
+  function openResource(resource: typeof resources[number]) {
+    if (resource.slug) history.pushState({fromLibrary:true}, '', '#' + resource.slug)
+    setSelectedResource(resource)
+  }
+
+  function closeResource() {
+    if (selectedResource?.slug) {
+      const direct = !history.state?.fromLibrary
+      history.replaceState(null, '', '#explorar')
+      if (direct) requestAnimationFrame(()=>document.getElementById('explorar')?.scrollIntoView({behavior:'instant'}))
+    }
+    setSelectedResource(null)
+  }
   const [active, setActive] = useState('Todo')
 
   function showCategory(name: string) {
@@ -457,7 +495,7 @@ export default function App() {
       if (event.key === 'Escape') dialog.querySelector<HTMLButtonElement>('.modal-close')?.click()
       if (event.key !== 'Tab') return
       const focusable = Array.from(dialog.querySelectorAll<HTMLElement>(
-        'button:enabled, a[href], input:enabled, textarea:enabled, select:enabled, [contenteditable="true"]'
+        'button:enabled, a[href], summary, input:enabled, textarea:enabled, select:enabled, [contenteditable="true"]'
       )).filter(item => item.getClientRects().length)
       const first = focusable[0], last = focusable.at(-1)
       if (first && last && document.activeElement === (event.shiftKey ? first : last)) {
@@ -531,8 +569,7 @@ export default function App() {
               const { id, type, title, category, level, time, color, excerpt } = resource
               return <article key={id ?? title} className="resource-card">
                 <div className={'resource-art ' + color}>
-                  <img className="resource-photo" src={categoryVisuals[category] ?? categoryVisuals['Programación']}
-                    alt="" loading="lazy" decoding="async" onError={e => { e.currentTarget.style.display = 'none' }}/>
+                  <GuideArt tile={practice[category]?.tile ?? 11}/>
                   <span className="resource-type">{type}</span>
                 </div>
                 <div className="resource-copy">
@@ -541,7 +578,7 @@ export default function App() {
                   <p>{excerpt ?? 'Abre este recurso para consultar su contenido.'}</p>
                   <div className="resource-tools">
                     <span>{level} · {time}</span>
-                    <button onClick={() => setSelectedResource(resource)}>Leer guía <ArrowUpRight size={15}/></button>
+                    <button onClick={() => openResource(resource)}>Leer guía <ArrowUpRight size={15}/></button>
                     {isSupabaseConfigured && id && <button aria-label={savedIds.includes(id) ? 'Quitar de guardados' : 'Guardar recurso'}
                       aria-pressed={Boolean(id && savedIds.includes(id))} onClick={() => void toggleBookmark(id)} disabled={!id}>
                       <Bookmark size={17} fill={id && savedIds.includes(id) ? 'currentColor' : 'none'}/>
@@ -638,17 +675,10 @@ export default function App() {
         </form>
       </section>
     </div>}
-    {selectedResource && <div className="modal-backdrop resource-backdrop" role="presentation" onMouseDown={(event) => {if(event.target === event.currentTarget) setSelectedResource(null)}}>
-      <section className="resource-reader guide-reader" role="dialog" aria-modal="true" aria-labelledby="resource-reader-title">
-        <button className="modal-close" onClick={() => setSelectedResource(null)} aria-label="Cerrar guía"><X size={18}/></button>
-        <span className="section-kicker">{selectedResource.type ?? 'RECURSO'} / {selectedResource.category}</span>
-        <h2 id="resource-reader-title">{selectedResource.title}</h2>
-        <div className="reader-meta"><span>{selectedResource.level}</span><span>{selectedResource.time}</span></div>
-        {selectedResource.excerpt && <p className="reader-excerpt">{selectedResource.excerpt}</p>}
-        <div className="reader-content"><GuideMarkdown content={selectedResource.body || selectedResource.body_md || selectedResource.content || 'Este recurso todavía no tiene contenido disponible. Vuelve a intentarlo más adelante.'} /></div>
-        <section className="reader-discussion" aria-labelledby="discussion-title">
+    {selectedResource && <GuideReader guide={selectedResource} key={selectedResource.slug ?? selectedResource.id} close={closeResource}>
+        {selectedResource.id && <section className="reader-discussion" aria-labelledby="discussion-title">
           <div className="discussion-heading"><div><span className="section-kicker">COMUNIDAD / DISCUSIÓN</span><h3 id="discussion-title">Comparte tu perspectiva</h3></div><span className="discussion-count">{readerComments.length} comentarios</span></div>
-          {isSupabaseConfigured && selectedResource.id ? <>
+
             <div className="discussion-list">
               {readerComments.length === 0 ? <p className="discussion-empty">Todavía no hay comentarios. Puedes iniciar la conversación.</p> : readerComments.map(comment => <article className="discussion-item" key={comment.id}><div className="discussion-avatar">{String(comment.profiles?.display_name || comment.profiles?.username || 'U').slice(0,1).toUpperCase()}</div><div><div className="discussion-author">{comment.profiles?.display_name || comment.profiles?.username || 'Miembro'} <time>{new Date(comment.created_at).toLocaleDateString('es-DO')}</time></div><p>{comment.body}</p></div></article>)}
             </div>
@@ -657,12 +687,11 @@ export default function App() {
               <textarea id="comment-body" value={commentDraft} onChange={event => setCommentDraft(event.target.value)} maxLength={3000} rows={3} placeholder={session ? 'Aporta una idea, pregunta o experiencia…' : 'Inicia sesión para comentar…'} required />
               <div className="discussion-actions"><span>{commentDraft.length}/3000</span><button className="btn-primary" type="submit" disabled={commentBusy || !commentDraft.trim()}>{commentBusy ? 'Publicando…' : 'Publicar comentario'}</button></div>
             </form>
-          </> : <p className="discussion-empty">Los comentarios estarán disponibles cuando el recurso se publique en la biblioteca.</p>}
+
           {commentMessage && <p className="discussion-feedback" role="status">{commentMessage}</p>}
-        </section>
+        </section>}
         {readerAttachments.length > 0 && <div className="reader-attachments"><h3>Archivos adjuntos</h3><div>{readerAttachments.map(file => file.type.startsWith('image/') ? <a href={file.url} target="_blank" rel="noreferrer" key={file.url}><img src={file.url} alt={file.name}/><span>{file.name}</span></a> : <a className="reader-file" href={file.url} target="_blank" rel="noreferrer" key={file.url}><FileText size={18}/><span>{file.name}</span><ArrowUpRight size={14}/></a>)}</div></div>}
-      </section>
-    </div>}
+    </GuideReader>}
     {authOpen && <div className="modal-backdrop" role="presentation" onMouseDown={(event) => {if(event.target === event.currentTarget) setAuthOpen(false)}}>
       <section className="auth-modal" role="dialog" aria-modal="true" aria-labelledby="auth-title">
         <button className="modal-close" onClick={() => setAuthOpen(false)} aria-label="Cerrar"><X size={18}/></button>

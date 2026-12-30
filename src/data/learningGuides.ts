@@ -59,7 +59,7 @@ En una red pequeña, el enrutamiento entre VLAN puede realizarse con un router-o
 6. Revisa VLAN, trunk, tabla MAC, ARP y rutas según el punto de fallo.
 7. Cambia una variable a la vez, documenta el resultado y valida con el usuario.
 
-Herramientas: 'ipconfig /all', 'ip addr', 'ip route', 'ping', 'tracert'/'traceroute', 'nslookup', 'dig' y la consulta de estado de interfaces del fabricante.
+Herramientas: \`ipconfig /all\`, \`ip addr\`, \`ip route\`, \`ping\`, \`tracert\`/\`traceroute\`, \`nslookup\`, \`dig\` y la consulta de estado de interfaces del fabricante.
 
 ## 7. Laboratorio guiado
 En Packet Tracer o un entorno propio, crea tres VLAN, conecta dos switches con un trunk y coloca un equipo en cada VLAN. Configura direccionamiento estático inicialmente. Comprueba que dos equipos de la misma VLAN se comunican y que equipos de VLAN distintas necesitan routing. Después incorpora DHCP y DNS de laboratorio.
@@ -189,23 +189,23 @@ Linux combina kernel, espacio de usuario, bibliotecas, herramientas y servicios.
 La jerarquía de archivos parte de /. /etc contiene configuración, /var almacena datos variables y logs, /home contiene directorios personales, /tmp guarda temporales y /proc expone información del kernel y procesos.
 
 ## 2. Navegación y manipulación segura
-'pwd' muestra la ubicación, 'ls -la' lista archivos, 'find' localiza elementos, 'grep' busca texto y 'less' permite leer archivos extensos. Antes de ejecutar una operación recursiva, confirma ruta y alcance. Usa '--help' y 'man' para consultar opciones.
+\`pwd\` muestra la ubicación, \`ls -la\` lista archivos, \`find\` localiza elementos, \`grep\` busca texto y \`less\` permite leer archivos extensos. Antes de ejecutar una operación recursiva, confirma ruta y alcance. Usa \`--help\` y \`man\` para consultar opciones.
 
 ## 3. Usuarios, grupos y permisos
-Cada archivo tiene propietario, grupo y permisos para usuario, grupo y otros. Los permisos básicos son lectura (r), escritura (w) y ejecución (x). 'id', 'getent passwd', 'groups' y 'ls -l' ayudan a inspeccionar identidades y permisos.
+Cada archivo tiene propietario, grupo y permisos para usuario, grupo y otros. Los permisos básicos son lectura (r), escritura (w) y ejecución (x). \`id\`, \`getent passwd\`, \`groups\` y \`ls -l\` ayudan a inspeccionar identidades y permisos.
 
-Evita conceder permisos amplios por comodidad. El bit de ejecución en directorios permite atravesarlos; el permiso de escritura permite crear o eliminar entradas según los permisos del directorio. 'sudo' debe reservarse para tareas justificadas y auditables.
+Evita conceder permisos amplios por comodidad. El bit de ejecución en directorios permite atravesarlos; el permiso de escritura permite crear o eliminar entradas según los permisos del directorio. \`sudo\` debe reservarse para tareas justificadas y auditables.
 
 ## 4. Procesos y recursos
-Un proceso tiene PID, usuario, estado y consumo de recursos. 'ps aux', 'top' o 'htop' permiten observar actividad. 'free -h' resume memoria; 'df -h' muestra espacio de sistemas de archivos y 'du -sh' estima uso de directorios.
+Un proceso tiene PID, usuario, estado y consumo de recursos. \`ps aux\`, \`top\` o \`htop\` permiten observar actividad. \`free -h\` resume memoria; \`df -h\` muestra espacio de sistemas de archivos y \`du -sh\` estima uso de directorios.
 
 No finalices procesos desconocidos sin investigar su función. Identifica servicio, propietario, dependencias y logs antes de intervenir.
 
 ## 5. Servicios con systemd
-'systemctl status nombre-servicio' consulta estado; 'systemctl is-enabled' revisa habilitación al arranque. 'journalctl -u nombre-servicio' permite revisar eventos del servicio. Distingue un servicio detenido de uno que falla al iniciar por configuración, permisos o dependencias.
+\`systemctl status nombre-servicio\` consulta estado; \`systemctl is-enabled\` revisa habilitación al arranque. \`journalctl -u nombre-servicio\` permite revisar eventos del servicio. Distingue un servicio detenido de uno que falla al iniciar por configuración, permisos o dependencias.
 
 ## 6. Red y resolución de nombres
-'ip addr' muestra interfaces y direcciones; 'ip route' muestra rutas; 'ss -tulpn' resume sockets en escucha; 'resolvectl status' muestra información del resolvedor en sistemas compatibles. Comprueba conectividad IP, ruta y DNS como pruebas separadas.
+\`ip addr\` muestra interfaces y direcciones; \`ip route\` muestra rutas; \`ss -tulpn\` resume sockets en escucha; \`resolvectl status\` muestra información del resolvedor en sistemas compatibles. Comprueba conectividad IP, ruta y DNS como pruebas separadas.
 
 ## 7. Actualización y mantenimiento
 Usa repositorios oficiales y el gestor de paquetes de tu distribución. Lee cambios importantes, conserva respaldos de configuración y programa reinicios cuando corresponda. No mezcles repositorios incompatibles sin comprender dependencias.

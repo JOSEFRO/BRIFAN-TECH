@@ -19,7 +19,7 @@ function cells(line: string) {
 }
 
 export default function GuideMarkdown({ content }: GuideMarkdownProps) {
-  const lines = content.replace(/\r/g, '').split('\n')
+  const lines = content.replace(/\r/g, '').replace(/^'''/gm, '```').split('\n')
   const blocks: ReactNode[] = []
   let index = 0
 
